@@ -1,0 +1,431 @@
+{
+  "name": "WF6 — Daily CEO Report",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF6 — Daily CEO Report\n\nRuns daily at 8 AM (scheduled) and on-demand via the Telegram router (\"report\"). Reads leads, tasks, and calendar events in parallel, aggregates stats, generates AI recommendations via OpenRouter, and sends a Telegram report.\n\n**Setup Required:**\n1. Replace YOUR_LEADS_SHEET_ID (sheet must have \"Leads\" and \"Tasks\" tabs)\n2. Set YOUR_TELEGRAM_CHAT_ID in the send node\n3. Add all credentials",
+        "width": 700,
+        "color": 6
+      },
+      "id": "a5c60983-ddbe-471f-b733-8847769ae93b",
+      "name": "Sticky Note 81d359f0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_LEADS_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "options": {}
+      },
+      "id": "1cfa3518-2604-43ae-b36e-73bebbe50ab3",
+      "name": "Read Leads Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "RegzYJ6k2wKPVZGs",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"totalLeads\": $(\"Read Leads Sheet\").all().length, \"newLeads\": $(\"Read Leads Sheet\").all().filter(i => i.json.status === \"New\").length, \"hotLeads\": $(\"Read Leads Sheet\").all().filter(i => i.json.priority === \"High\").map(i => i.json.name), \"followUpsDue\": $(\"Read Leads Sheet\").all().filter(i => i.json.followUpDate === $today.toFormat(\"yyyy-MM-dd\")).length } }}",
+        "options": {}
+      },
+      "id": "612d13b6-22fe-4488-82bb-514447949e5d",
+      "name": "Aggregate Lead Stats",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {},
+        "numberInputs": 3
+      },
+      "id": "6f70ac48-eef2-42ea-9ae9-407c22e0ace6",
+      "name": "Combine All Stats",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "primary"
+        },
+        "limit": 10,
+        "timeMin": "={{ $today.toISO() }}",
+        "timeMax": "={{ $today.plus({ days: 1 }).toISO() }}",
+        "options": {}
+      },
+      "id": "1b119f9b-fe5b-4b99-952e-ff2717d47bad",
+      "name": "Read Todays Calendar Events",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        192
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "F0gjEZqKOSNqI1JH",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"meetingsToday\": $(\"Read Todays Calendar Events\").all().length, \"meetingTitles\": $(\"Read Todays Calendar Events\").all().map(i => i.json.summary).join(\", \") } }}",
+        "options": {}
+      },
+      "id": "390cb91e-a177-42e1-980d-2b1ecc39012f",
+      "name": "Aggregate Calendar Stats",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        192
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_LEADS_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tasks"
+        },
+        "options": {}
+      },
+      "id": "e4dec253-5678-4e78-83f0-a913020b6cdf",
+      "name": "Read Tasks Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        384
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "RegzYJ6k2wKPVZGs",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"pendingTasks\": $(\"Read Tasks Sheet\").all().filter(i => i.json.status === \"Pending\").length, \"overdueTasks\": $(\"Read Tasks Sheet\").all().filter(i => i.json.status === \"Overdue\").length } }}",
+        "options": {}
+      },
+      "id": "ffe26f71-d113-47e1-b061-88683223e6c0",
+      "name": "Aggregate Task Stats",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        384
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mistralai/mistral-7b-instruct\", \"messages\": [{ \"role\": \"system\", \"content\": \"You are a business operations advisor. Given business stats, write a 2-sentence actionable 'Suggested Focus Today' recommendation. Be direct and specific.\" }, { \"role\": \"user\", \"content\": \"Leads: \" + $json.totalLeads + \" total, \" + $json.newLeads + \" new. Follow-ups due: \" + $json.followUpsDue + \". Hot leads: \" + JSON.stringify($json.hotLeads) + \". Meetings today: \" + $json.meetingsToday + \". Pending tasks: \" + $json.pendingTasks }] } }}",
+        "options": {}
+      },
+      "id": "2ff0e46c-7a85-46bf-bc67-5e8fcc94a5f9",
+      "name": "Generate CEO Insight via OpenRouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        896,
+        192
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "AzoVKmMztiXdH7ph",
+          "name": "Open Router"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"report\": \"📊 *Daily CEO Report — \" + $now.toFormat(\"dd MMM yyyy\") + \"*\\n\\n📋 *Leads Overview*\\n• Total Leads: \" + $(\"Aggregate Lead Stats\").item.json.totalLeads + \"\\n• New Leads: \" + $(\"Aggregate Lead Stats\").item.json.newLeads + \"\\n• Follow-Ups Due Today: \" + $(\"Aggregate Lead Stats\").item.json.followUpsDue + \"\\n• 🔥 Hot Leads: \" + $(\"Aggregate Lead Stats\").item.json.hotLeads.join(\", \") + \"\\n\\n📅 *Meetings Today:* \" + $(\"Aggregate Calendar Stats\").item.json.meetingsToday + \"\\n\" + ($(\"Aggregate Calendar Stats\").item.json.meetingTitles ? \"• \" + $(\"Aggregate Calendar Stats\").item.json.meetingTitles : \"• No meetings\") + \"\\n\\n✅ *Tasks*\\n• Pending: \" + $(\"Aggregate Task Stats\").item.json.pendingTasks + \"\\n• Overdue: \" + $(\"Aggregate Task Stats\").item.json.overdueTasks + \"\\n\\n🧠 *Suggested Focus Today:*\\n\" + $json.choices[0].message.content } }}",
+        "options": {}
+      },
+      "id": "8e331816-7c7a-4a6f-af40-6a864e4b5af0",
+      "name": "Build CEO Report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "<__PLACEHOLDER_VALUE__YOUR_TELEGRAM_CHAT_ID__>",
+        "text": "={{ $json.report }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "dfb3d1aa-46c3-4d34-9079-176c8183bedb",
+      "name": "Send CEO Report to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        192
+      ],
+      "webhookId": "f33c2df4-e194-43ed-ba8e-5590d724fea8",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q3tZCMlexac9Dsnb",
+          "name": "Arjuna"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9bf91f8c-4bfd-4161-a662-b3dd8068c0b3",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "bd1f4120-e304-4f48-91be-b01f1a17ddbf",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        600
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Read Leads Sheet": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Lead Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Lead Stats": {
+      "main": [
+        [
+          {
+            "node": "Combine All Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine All Stats": {
+      "main": [
+        [
+          {
+            "node": "Generate CEO Insight via OpenRouter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Todays Calendar Events": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Calendar Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Calendar Stats": {
+      "main": [
+        [
+          {
+            "node": "Combine All Stats",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Read Tasks Sheet": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Task Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Task Stats": {
+      "main": [
+        [
+          {
+            "node": "Combine All Stats",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Generate CEO Insight via OpenRouter": {
+      "main": [
+        [
+          {
+            "node": "Build CEO Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build CEO Report": {
+      "main": [
+        [
+          {
+            "node": "Send CEO Report to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Leads Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Todays Calendar Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Tasks Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Read Leads Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Todays Calendar Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Tasks Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "ed9064c0-7380-474a-8e09-fdf939328e6b",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "4TzWkueNNrJCQReq",
+  "tags": []
+}

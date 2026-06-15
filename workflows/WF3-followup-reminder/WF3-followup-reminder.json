@@ -1,0 +1,262 @@
+{
+  "name": "WF3 — Follow-Up Reminder",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF3 — Follow-Up Reminder\n\nRuns daily at 9 AM (scheduled) and on-demand via the Telegram router. Reads leads from Google Sheets, filters today's follow-ups, generates personalized messages via OpenRouter AI, and sends Telegram reminders.\n\n**Setup Required:**\n1. Replace YOUR_LEADS_SHEET_ID\n2. Set YOUR_TELEGRAM_CHAT_ID in the send node\n3. Add Google Sheets & OpenRouter credentials",
+        "width": 700,
+        "color": 5
+      },
+      "id": "cf1ccfff-3318-494a-83dd-0f219ea25593",
+      "name": "Sticky Note ad5463cc",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        576,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_LEADS_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "options": {}
+      },
+      "id": "5a266aa0-7533-4c98-9aeb-a2b12d670647",
+      "name": "Read All Leads",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "RegzYJ6k2wKPVZGs",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.followUpDate }}",
+              "rightValue": "={{ $today.toFormat(\"yyyy-MM-dd\") }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "abbd67cd-7de0-4083-89e8-205f04d78730",
+      "name": "Filter Todays Follow-Ups",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mistralai/mistral-7b-instruct\", \"messages\": [{ \"role\": \"system\", \"content\": \"Write a short professional WhatsApp follow-up message for a business automation consultant. Under 3 sentences. No subject line.\" }, { \"role\": \"user\", \"content\": \"Client: \" + $json.name + \", Business: \" + $json.businessType + \", Requirement: \" + $json.requirement }] } }}",
+        "options": {}
+      },
+      "id": "7a30afb9-cce3-46e0-b916-a699b49b657c",
+      "name": "Generate Follow-Up Message via OpenRouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "AzoVKmMztiXdH7ph",
+          "name": "Open Router"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"name\": $(\"Filter Todays Follow-Ups\").item.json.name, \"businessType\": $(\"Filter Todays Follow-Ups\").item.json.businessType, \"requirement\": $(\"Filter Todays Follow-Ups\").item.json.requirement, \"leadId\": $(\"Filter Todays Follow-Ups\").item.json.leadId, \"suggestedMessage\": $json.choices[0].message.content } }}",
+        "options": {}
+      },
+      "id": "4f91573d-eb4d-43e5-ab64-f5c7b8ffb971",
+      "name": "Build Follow-Up Item",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "<__PLACEHOLDER_VALUE__YOUR_TELEGRAM_CHAT_ID__>",
+        "text": "={{ \"🔔 *Follow-Up Reminder*\\n\\n👤 \" + $json.name + \" — \" + $json.businessType + \"\\n📋 Requirement: \" + $json.requirement + \"\\n🆔 \" + $json.leadId + \"\\n\\n💬 *Suggested Message:*\\n\" + $json.suggestedMessage }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "d1ae0cae-2d68-4ea6-9201-0468a06c02a0",
+      "name": "Send Follow-Up Reminder",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "webhookId": "56f80ef3-6fa8-4b1c-8f80-30b4ea911dcf",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q3tZCMlexac9Dsnb",
+          "name": "Arjuna"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "40ff9973-6b26-4050-b608-201f9e95e14a",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "f81a1ca1-7043-4412-a1da-c2ae015cf31d",
+      "name": "Daily 9AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        200
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Read All Leads": {
+      "main": [
+        [
+          {
+            "node": "Filter Todays Follow-Ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Todays Follow-Ups": {
+      "main": [
+        [
+          {
+            "node": "Generate Follow-Up Message via OpenRouter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Follow-Up Message via OpenRouter": {
+      "main": [
+        [
+          {
+            "node": "Build Follow-Up Item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Follow-Up Item": {
+      "main": [
+        [
+          {
+            "node": "Send Follow-Up Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Read All Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 9AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read All Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "712ab0ab-3f6a-452c-b789-262423416c8e",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "EY2EUYsGg2fZWHOC",
+  "tags": []
+}

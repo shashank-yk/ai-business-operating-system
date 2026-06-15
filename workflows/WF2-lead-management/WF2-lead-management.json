@@ -1,0 +1,392 @@
+{
+  "name": "WF2 — Lead Management",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF2 — Lead Management\n\nCaptures leads from Telegram, extracts structured data via OpenRouter AI, appends to Google Sheets, and confirms back to the requester.\n\n**Setup Required:**\n1. Replace YOUR_LEADS_SHEET_ID with your Google Sheet ID\n2. Create a tab named \"Leads\" with this header row:\n   chatId | leadId | name | phone | email | businessType | requirement | source | priority | followUpDate | notes | status | createdDate | lastUpdated\n3. Add Google Sheets OAuth2 + OpenRouter credentials",
+        "height": 180,
+        "width": 700,
+        "color": 4
+      },
+      "id": "64efe50d-7bdd-4506-8e85-b0b1348624ed",
+      "name": "Sticky Note 45e73b84",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        448,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "243e8914-b3b7-4d8d-b7c7-308ca31fa20c",
+              "name": "chatId",
+              "value": "={{ $json.chatId }}",
+              "type": "string"
+            },
+            {
+              "id": "c82b48be-880e-4d52-9abc-4796c1c8a4c4",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "efe7ab4b-bf9a-48e2-a38b-ce209e9d529c",
+              "name": "intent",
+              "value": "={{ $json.intent }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "309de299-ccba-4b55-a87b-112090a0e677",
+      "name": "Extract Lead Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mistralai/mistral-7b-instruct\", \"messages\": [{ \"role\": \"system\", \"content\": \"Extract lead info and return ONLY raw valid JSON. No markdown. No code fences. No backticks. No explanation. Just the JSON object starting with { and ending with }. Keys: name, phone, email, businessType, requirement, source, priority, followUpDate, notes. Empty string for missing. followUpDate as YYYY-MM-DD. Default priority: Medium. Default source: Telegram.\" }, { \"role\": \"user\", \"content\": $json.text }] } }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1
+            }
+          }
+        }
+      },
+      "id": "5ab3f8a3-cc28-4614-96c4-58ad388426df",
+      "name": "Extract Lead Data via OpenRouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        0
+      ],
+      "retryOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "AzoVKmMztiXdH7ph",
+          "name": "Open Router"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{\n  (() => {\n    let raw = $json.choices[0].message.content;\n    \n    // Fix missing opening brace\n    if (!raw.trim().startsWith(\"{\")) {\n      raw = \"{\" + raw;\n    }\n    \n    // Extract JSON if wrapped in markdown code blocks\n    const match = raw.match(/```(?:json)?\\s*([\\s\\S]*?)```/);\n    if (match) raw = match[1].trim();\n    \n    let parsed;\n    try {\n      parsed = JSON.parse(raw);\n    } catch(e) {\n      parsed = {};\n    }\n    \n    return {\n      chatId: $(\"Extract Lead Text\").item.json.chatId,\n      leadId: \"LEAD-\" + $now.toFormat(\"yyyyMMddHHmmss\"),\n      name: parsed.name || \"\",\n      phone: parsed.phone || \"\",\n      email: parsed.email || \"\",\n      businessType: parsed.businessType || \"\",\n      requirement: parsed.requirement || \"\",\n      source: parsed.source || \"Telegram\",\n      priority: parsed.priority || \"Medium\",\n      followUpDate: parsed.followUpDate || \"\",\n      notes: parsed.notes || \"\",\n      status: \"New\",\n      createdDate: $now.toFormat(\"yyyy-MM-dd\"),\n      lastUpdated: $now.toFormat(\"yyyy-MM-dd\")\n    };\n  })()\n}}",
+        "options": {}
+      },
+      "id": "a3e5dfdd-2fb1-40bc-a3f3-b63dc8eda9c8",
+      "name": "Parse Lead JSON",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_LEADS_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "chatId",
+              "displayName": "chatId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "leadId",
+              "displayName": "leadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "businessType",
+              "displayName": "businessType",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "requirement",
+              "displayName": "requirement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "followUpDate",
+              "displayName": "followUpDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "createdDate",
+              "displayName": "createdDate",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "lastUpdated",
+              "displayName": "lastUpdated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e4ea0f2a-8faf-44dd-8109-2a8d7c303433",
+      "name": "Save Lead to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "RegzYJ6k2wKPVZGs",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $(\"Parse Lead JSON\").item.json.chatId }}",
+        "text": "={{ \"✅ *Lead Saved!*\\n\\n👤 Name: \" + $(\"Parse Lead JSON\").item.json.name + \"\\n🏢 Business: \" + $(\"Parse Lead JSON\").item.json.businessType + \"\\n📋 Requirement: \" + $(\"Parse Lead JSON\").item.json.requirement + \"\\n⚡ Priority: \" + $(\"Parse Lead JSON\").item.json.priority + \"\\n📅 Follow-Up: \" + $(\"Parse Lead JSON\").item.json.followUpDate + \"\\n🆔 Lead ID: \" + $(\"Parse Lead JSON\").item.json.leadId }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "1a3ac4f8-73f0-44e4-9efb-0715609cffb3",
+      "name": "Confirm Lead Saved",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "webhookId": "742cae53-df03-4164-9bfa-8a1e803e8a13",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q3tZCMlexac9Dsnb",
+          "name": "Arjuna"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "62a22c17-d028-4157-94dd-d05a8f9fbf97",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract Lead Text": {
+      "main": [
+        [
+          {
+            "node": "Extract Lead Data via OpenRouter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Lead Data via OpenRouter": {
+      "main": [
+        [
+          {
+            "node": "Parse Lead JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Lead JSON": {
+      "main": [
+        [
+          {
+            "node": "Save Lead to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Lead to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Confirm Lead Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Extract Lead Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "a025359c-6933-4804-95e8-048c44ac9865",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "0Zy63otemgQDfy1U",
+  "tags": []
+}

@@ -1,0 +1,216 @@
+{
+  "name": "WF4 — Calendar Booking",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF4 — Calendar Booking\n\nReceives scheduling request from Telegram, parses meeting details via OpenRouter AI, creates a Google Calendar event, and confirms via Telegram.\n\n**Setup Required:**\n1. Add Google Calendar OAuth2 credential\n2. Add OpenRouter API credential\n3. Add Telegram Bot credential\n\n**Example command:**\n\"Schedule meeting with Ramesh tomorrow 4PM to 5PM about automation project\"",
+        "height": 180,
+        "width": 700,
+        "color": 2
+      },
+      "id": "a68da385-dbd1-4d38-8f59-e239538de4f1",
+      "name": "Sticky Note 0b61b8eb",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"chatId\": $json.chatId, \"text\": $json.text } }}",
+        "options": {}
+      },
+      "id": "c3d06916-a569-48ea-aacd-586f13203557",
+      "name": "Extract Schedule Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mistralai/mistral-7b-instruct\", \"messages\": [{ \"role\": \"system\", \"content\": \"Extract meeting details and return ONLY valid JSON with keys: clientName, title, startDateTime, endDateTime, description. startDateTime and endDateTime in ISO8601 format (2026-06-01T16:00:00). Calculate dates from relative terms using today \" + $now.toFormat(\"yyyy-MM-dd\") + \".\"\" }, { \"role\": \"user\", \"content\": $json.text }] } }}",
+        "options": {}
+      },
+      "id": "8c6eddff-35c8-4988-9a93-fbb856b0c394",
+      "name": "Parse Schedule Details via OpenRouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "AzoVKmMztiXdH7ph",
+          "name": "Open Router"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"chatId\": $(\"Extract Schedule Text\").item.json.chatId, \"clientName\": JSON.parse($json.choices[0].message.content).clientName, \"title\": JSON.parse($json.choices[0].message.content).title, \"startDateTime\": JSON.parse($json.choices[0].message.content).startDateTime, \"endDateTime\": JSON.parse($json.choices[0].message.content).endDateTime, \"description\": JSON.parse($json.choices[0].message.content).description } }}",
+        "options": {}
+      },
+      "id": "92fa622e-4e5d-4926-b943-04e5a6514f53",
+      "name": "Parse Meeting Details",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "id",
+          "value": "primary"
+        },
+        "start": "={{ $json.startDateTime }}",
+        "end": "={{ $json.endDateTime }}",
+        "additionalFields": {
+          "description": "={{ $json.description }}",
+          "sendUpdates": "none",
+          "summary": "={{ $json.title + \" — \" + $json.clientName }}"
+        }
+      },
+      "id": "dbe7a22e-dc30-4b0a-a033-7d98891b33fc",
+      "name": "Create Calendar Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        0
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "F0gjEZqKOSNqI1JH",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $(\"Parse Meeting Details\").item.json.chatId }}",
+        "text": "={{ \"📅 *Meeting Scheduled!*\\n\\n👤 Client: \" + $(\"Parse Meeting Details\").item.json.clientName + \"\\n📋 Title: \" + $json.summary + \"\\n🕐 Start: \" + $(\"Parse Meeting Details\").item.json.startDateTime + \"\\n🕑 End: \" + $(\"Parse Meeting Details\").item.json.endDateTime + \"\\n\\n🔗 \" + $json.htmlLink }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "23676c38-2ccc-4e8c-be25-eb471a973bbe",
+      "name": "Confirm Meeting Booked",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "webhookId": "b3a22fe4-858f-4db4-b264-407342328c2c",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q3tZCMlexac9Dsnb",
+          "name": "Arjuna"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "0d7eba24-d1da-41c5-9f79-166ac5f950d5",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract Schedule Text": {
+      "main": [
+        [
+          {
+            "node": "Parse Schedule Details via OpenRouter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Schedule Details via OpenRouter": {
+      "main": [
+        [
+          {
+            "node": "Parse Meeting Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Meeting Details": {
+      "main": [
+        [
+          {
+            "node": "Create Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "Confirm Meeting Booked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Extract Schedule Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "348720d1-4132-476b-977e-ada75f9cea14",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "i3R1bUYruj8Bn9r2",
+  "tags": []
+}

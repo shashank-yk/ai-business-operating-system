@@ -1,0 +1,478 @@
+{
+  "name": "WF1 — Telegram Command Router",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF1 — Telegram Command Router\n\nReceives all Telegram messages, classifies intent via OpenRouter AI, and routes to the correct sub-workflow.\n\n**Setup Required:**\n1. Add Telegram Bot credential\n2. Add OpenRouter API credential (Header Auth — Header Name: Authorization, Value: Bearer YOUR_KEY)\n\n**Routes:**\n- new_lead → WF2 Lead Management\n- followup → WF3 Follow-Up Reminder\n- schedule → WF4 Calendar Booking\n- email → WF5 Email Drafting Agent\n- report → WF6 Daily CEO Report\n- task → WF7 Task Manager\n- anything else → Help message",
+        "height": 200,
+        "width": 600,
+        "color": 3
+      },
+      "id": "1e8d61a3-6cb2-4e5e-a013-e938b2e2bc19",
+      "name": "Sticky Note ec7325dd",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        560,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "73e54a86-f6b9-4747-a0fa-d03b2b515c31",
+      "name": "Telegram Message Received",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        384
+      ],
+      "webhookId": "ee535b22-f00d-4275-a422-18e35f7ae934",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q3tZCMlexac9Dsnb",
+          "name": "Arjuna"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"chatId\": $json.message.chat.id, \"text\": $json.message.text, \"userId\": $json.message.from.id, \"username\": $json.message.from.username } }}",
+        "options": {}
+      },
+      "id": "fa6489c9-6abb-4455-bb17-12198e1d2011",
+      "name": "Extract Message Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mistralai/mistral-7b-instruct\", \"messages\": [{ \"role\": \"system\", \"content\": \"You are an intent classifier. Classify the user message into exactly one intent: new_lead, followup, schedule, email, report, task, or help. Respond with ONLY the intent word.\" }, { \"role\": \"user\", \"content\": $json.text }] } }}",
+        "options": {}
+      },
+      "id": "71650d23-8b84-4809-99da-7d179f55854a",
+      "name": "Detect Intent via OpenRouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        384
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "AzoVKmMztiXdH7ph",
+          "name": "Open Router"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"chatId\": $(\"Extract Message Text\").item.json.chatId, \"text\": $(\"Extract Message Text\").item.json.text, \"intent\": $json.choices[0].message.content.trim().toLowerCase() } }}",
+        "options": {}
+      },
+      "id": "0440d7d8-d6b7-44dd-ae04-a306356c05c9",
+      "name": "Parse Intent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "new_lead",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "14456d3a-7a38-43d4-9894-3b850940bc94"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "followup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "ca4b3aa0-9552-4958-a190-fdaadac26bc9"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "schedule",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "d169fbfd-31e5-4ded-891a-d660c42e03c4"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "email",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "7312e790-48da-409b-a77e-cfd10bfc78d6"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "report",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "0b1c2fde-f10e-4ac5-aa7a-f49b57fd7ca5"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "task",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "54da3432-d3f8-4fa6-9025-3cd8d4369365"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "63bccf34-cf98-477c-b2b4-b9b3c2c7be94",
+      "name": "Route by Intent",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "EY2EUYsGg2fZWHOC",
+        "options": {}
+      },
+      "id": "2e4d346c-e919-476d-9714-8081ddc1a717",
+      "name": "Execute WF3 — Follow-Up Reminder",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "i3R1bUYruj8Bn9r2",
+        "options": {}
+      },
+      "id": "6b074832-8466-4e7f-b6ee-0562751da972",
+      "name": "Execute WF4 — Calendar Booking",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "2LzdREV1l67Zrk7x",
+        "options": {}
+      },
+      "id": "a96425c5-cf16-4a4c-81c3-f31a426d2cae",
+      "name": "Execute WF7 — Task Manager",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "DPaLPrV8djxYuJia",
+        "options": {}
+      },
+      "id": "dd51c603-3983-4bb4-9a07-5556a98ef39c",
+      "name": "WF5 — Email Drafting Agent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "0Zy63otemgQDfy1U",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        0
+      ],
+      "id": "42ec63e6-1103-4808-bf97-4abb289cce91",
+      "name": "Call 'WF2 — Lead Management'"
+    },
+    {
+      "parameters": {
+        "workflowId": "4TzWkueNNrJCQReq",
+        "options": {}
+      },
+      "id": "5f5f4212-1160-478c-85fd-e195b68db828",
+      "name": "Execute WF6 — Daily CEO Report",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "🤖 *Business OS Assistant*\n\nI didn't catch that. Try:\n\n• *New lead:* \"New lead Ramesh, bakery, wants automation, high priority\"\n• *Follow up:* \"follow up\" (sends today's follow-ups)\n• *Schedule:* \"Schedule meeting with Priya tomorrow 4-5pm about demo\"\n• *Email:* \"Write a proposal email for Arjun for coaching automation\"\n• *Report:* \"report\" (today's CEO report)\n• *Task:* \"Add task: Prepare demo, high, due Friday\"",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "eed5ea19-8129-4dac-bb7d-7388eab6e860",
+      "name": "Send Help Message",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1360,
+        600
+      ],
+      "webhookId": "d6d0d5eb-4292-410c-aea1-a7581cab396f",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q3tZCMlexac9Dsnb",
+          "name": "Arjuna"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Message Received": {
+      "main": [
+        [
+          {
+            "node": "Extract Message Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Message Text": {
+      "main": [
+        [
+          {
+            "node": "Detect Intent via OpenRouter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Intent via OpenRouter": {
+      "main": [
+        [
+          {
+            "node": "Parse Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Intent": {
+      "main": [
+        [
+          {
+            "node": "Route by Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Intent": {
+      "main": [
+        [
+          {
+            "node": "Call 'WF2 — Lead Management'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute WF3 — Follow-Up Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute WF4 — Calendar Booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WF5 — Email Drafting Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute WF6 — Daily CEO Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute WF7 — Task Manager",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Help Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'WF2 — Lead Management'": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "5fa2eb57-621d-4d08-ae9b-c9f3c30dc335",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "lYhqay2ScnQ3xNLP",
+  "tags": []
+}

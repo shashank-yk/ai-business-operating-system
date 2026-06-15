@@ -1,0 +1,217 @@
+{
+  "name": "WF7 — Task Manager",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF7 — Task Manager\n\nCaptures tasks from Telegram messages, parses them via OpenRouter AI, saves to Google Sheets \"Tasks\" tab, and confirms via Telegram.\n\n**Setup Required:**\n1. Use the same Google Sheet as WF2/WF6 — add a \"Tasks\" sheet with columns:\n   taskId | taskName | description | priority | dueDate | status | createdDate | completedDate | notes\n2. Add credentials\n\n**Example commands:**\n- \"Add task: Call Priya, High priority, due Friday\"\n- \"Task: Prepare automation demo, Medium, due next Monday\"",
+        "height": 200,
+        "width": 700,
+        "color": 7
+      },
+      "id": "f32a19f3-95a5-485b-bb6a-8900cf8686cd",
+      "name": "Sticky Note 171b7907",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        416,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"chatId\": $json.chatId, \"text\": $json.text } }}",
+        "options": {}
+      },
+      "id": "fb5e2fb4-bca9-4c6e-ac2e-5b24ce3bd9d0",
+      "name": "Extract Task Text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"model\": \"mistralai/mistral-7b-instruct\", \"messages\": [{ \"role\": \"system\", \"content\": \"Extract task info and return ONLY valid JSON with keys: taskName, description, priority, dueDate, notes. Empty string for missing. dueDate as YYYY-MM-DD. Priority default: Medium. Calculate dates from relative terms using today \" + $now.toFormat(\"yyyy-MM-dd\") + \".\"\" }, { \"role\": \"user\", \"content\": $json.text }] } }}",
+        "options": {}
+      },
+      "id": "01f269a5-bb7d-4559-b45c-42c502f405f7",
+      "name": "Parse Task Details via OpenRouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "AzoVKmMztiXdH7ph",
+          "name": "Open Router"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ { \"chatId\": $(\"Extract Task Text\").item.json.chatId, \"taskId\": \"TASK-\" + $now.toFormat(\"yyyyMMddHHmmss\"), \"taskName\": JSON.parse($json.choices[0].message.content).taskName, \"description\": JSON.parse($json.choices[0].message.content).description, \"priority\": JSON.parse($json.choices[0].message.content).priority, \"dueDate\": JSON.parse($json.choices[0].message.content).dueDate, \"notes\": JSON.parse($json.choices[0].message.content).notes, \"status\": \"Pending\", \"createdDate\": $now.toFormat(\"yyyy-MM-dd\"), \"completedDate\": \"\" } }}",
+        "options": {}
+      },
+      "id": "dc4e36ef-01fd-4a0d-8070-77c529efe5de",
+      "name": "Parse Task JSON",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_LEADS_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Tasks"
+        },
+        "columns": "{{ { \"mappingMode\": \"autoMapInputData\" } }}",
+        "options": {}
+      },
+      "id": "8e06f507-d745-4dc2-bda6-692b47e8d1f1",
+      "name": "Save Task to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "RegzYJ6k2wKPVZGs",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $(\"Parse Task JSON\").item.json.chatId }}",
+        "text": "={{ \"✅ *Task Added!*\\n\\n📝 \" + $(\"Parse Task JSON\").item.json.taskName + \"\\n⚡ Priority: \" + $(\"Parse Task JSON\").item.json.priority + \"\\n📅 Due: \" + $(\"Parse Task JSON\").item.json.dueDate + \"\\n🆔 \" + $(\"Parse Task JSON\").item.json.taskId }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "77038652-8cd1-46c9-b76a-e4e2b8bcad94",
+      "name": "Confirm Task Saved",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "webhookId": "a8164236-2054-4d44-9468-096a15d575c6",
+      "credentials": {
+        "telegramApi": {
+          "id": "Q3tZCMlexac9Dsnb",
+          "name": "Arjuna"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        2.3999999999999986
+      ],
+      "id": "be08d5b2-e257-40ac-83c5-6005647a65db",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract Task Text": {
+      "main": [
+        [
+          {
+            "node": "Parse Task Details via OpenRouter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Task Details via OpenRouter": {
+      "main": [
+        [
+          {
+            "node": "Parse Task JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Task JSON": {
+      "main": [
+        [
+          {
+            "node": "Save Task to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Task to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Confirm Task Saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Extract Task Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "0e836fde-e4fb-4f42-b343-8baaae9af438",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [],
+  "id": "2LzdREV1l67Zrk7x",
+  "tags": []
+}
